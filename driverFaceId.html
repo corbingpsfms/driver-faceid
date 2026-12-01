@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Driver Face ID</title>
+</head>
+<body>
+<div id="fid">
+<style>
+  #fid { --blue:#0078d3; --blue-h:#005aa8; --blue-a:#004080; --ink:#1f2833; --ink2:#4e677e; --line:#c0ccd8; --bg0:#f9fafb; --bg1:#f2f5f7; --bg2:#d9e1e8; --err:#c51a11; --ok:#1d7f3f;
+         font-family: Roboto, "Segoe UI", Segoe, "Helvetica Neue", Helvetica, sans-serif; color: var(--ink); font-size: 14px; padding: 16px 24px; max-width: 980px; }
+  #fid h1 { font-size: 20px; font-weight: 500; margin: 0 0 12px; }
+  #fid .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+  #fid .tab { background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 14px; font: inherit; color: var(--ink2); cursor: pointer; }
+  #fid .tab[aria-selected="true"] { color: var(--blue); border-bottom-color: var(--blue); font-weight: 500; }
+  #fid .badge { background: var(--bg2); color: var(--ink); border-radius: 10px; padding: 0 7px; margin-left: 6px; font-size: 12px; }
+  #fid .tab[aria-selected="true"] .badge { background: var(--blue); color: #fff; }
+  #fid .card { border: 1px solid var(--line); border-radius: 4px; background: #fff; padding: 16px; margin-bottom: 12px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  #fid .faces { display: flex; align-items: center; gap: 10px; }
+  #fid .face { text-align: center; }
+  #fid .face img, #fid .face .ini { width: 112px; height: 112px; border-radius: 4px; object-fit: cover; background: var(--bg1); display: block; }
+  #fid .face img { cursor: zoom-in; }
+  #fid .ini { display: flex !important; align-items: center; justify-content: center; font-size: 28px; color: var(--blue); background: #ebf6ff !important; }
+  #fid .face small { display: block; color: var(--ink2); font-size: 12px; margin-top: 4px; }
+  #fid .vs { color: var(--line); font-size: 20px; }
+  #fid .info { flex: 1; min-width: 260px; }
+  #fid .q { font-size: 17px; font-weight: 500; margin: 0 0 4px; }
+  #fid .where { color: var(--ink2); font-size: 13px; line-height: 1.6; }
+  #fid .acts { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+  #fid button.btn { font: inherit; font-size: 14px; padding: 7px 14px; border-radius: 4px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
+  #fid button.btn:hover { background: var(--bg1); }
+  #fid button.pri { background: var(--blue); border-color: var(--blue); color: #fff; }
+  #fid button.pri:hover { background: var(--blue-h); }
+  #fid button.pri:active { background: var(--blue-a); }
+  #fid button.ghost { border-color: transparent; color: var(--ink2); }
+  #fid button:disabled { opacity: .5; cursor: default; }
+  #fid input[type=text] { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 4px; width: 230px; }
+  #fid input[type=text]:focus { outline: none; border-color: var(--blue); }
+  #fid .msg { font-size: 13px; margin-top: 6px; min-height: 18px; }
+  #fid .msg.ok { color: var(--ok); } #fid .msg.bad { color: var(--err); }
+  #fid .empty { text-align: center; color: var(--ink2); padding: 48px 0; }
+  #fid .empty b { display: block; color: var(--ink); font-size: 16px; font-weight: 500; margin-bottom: 4px; }
+  #fid .search { margin-bottom: 12px; }
+  #fid table.map { width: 100%; border-collapse: collapse; }
+  #fid table.map th { text-align: left; font-weight: 500; color: var(--ink2); font-size: 12px; padding: 8px; border-bottom: 1px solid var(--line); background: var(--bg0); }
+  #fid table.map td { padding: 10px 8px; border-bottom: 1px solid var(--bg2); vertical-align: middle; }
+  #fid .thumbs { display: flex; gap: 6px; }
+  #fid .thumbs img { width: 56px; height: 56px; border-radius: 4px; object-fit: cover; background: var(--bg1); cursor: zoom-in; }
+  #fid .name { font-weight: 500; }
+  #fid .sub { color: var(--ink2); font-size: 12px; }
+  #fid .none { color: var(--ink2); font-size: 13px; margin-top: 14px; }
+  #fid .dd { position: relative; display: inline-block; width: 260px; vertical-align: middle; }
+  #fid .dd-trigger { width: 100%; height: 36px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px; font: inherit; font-size: 14px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; text-align: left; }
+  #fid .dd-trigger:hover { border-color: #748faa; }
+  #fid .dd-trigger.open, #fid .dd-trigger:focus { outline: none; border-color: var(--blue); }
+  #fid .dd-trigger .ph { color: #8da4b9; }
+  #fid .dd-trigger .val { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #fid .dd-chev { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 6px solid var(--ink2); flex: none; }
+  #fid .dd-trigger.open .dd-chev { transform: rotate(180deg); }
+  #fid .dd-pop { position: absolute; z-index: 50; top: 40px; left: 0; width: 100%; min-width: 240px; background: #fff; border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 4px 12px rgba(31,40,51,.16); display: none; }
+  #fid .dd-pop.on { display: block; }
+  #fid .dd-search { padding: 8px; border-bottom: 1px solid var(--bg2); }
+  #fid .dd-search input { width: 100% !important; height: 32px; font-size: 13px; }
+  #fid .dd-list { list-style: none; margin: 0; padding: 4px 0; max-height: 240px; overflow-y: auto; }
+  #fid .dd-item { padding: 9px 12px; font-size: 14px; line-height: 16px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
+  #fid .dd-item small { color: var(--ink2); font-size: 12px; }
+  #fid .dd-item.hl { background: #e6ebef; }
+  #fid .dd-item.sel { background: var(--blue); color: #fff; }
+  #fid .dd-item.sel small { color: #fff; }
+  #fid .dd-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--bg2); font-size: 12px; color: var(--ink2); }
+  #fid .dd-foot span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #fid .dd-link { background: none; border: 0; padding: 0; font: inherit; font-size: 12px; color: #005aa8; cursor: pointer; white-space: nowrap; }
+  #fid .dd-link:hover { text-decoration: underline; }
+  #fid .dd-empty { padding: 10px 12px; color: var(--ink2); font-size: 13px; }
+  #fid .modal { position: fixed; inset: 0; background: rgba(31,40,51,.6); display: none; align-items: center; justify-content: center; z-index: 9999; }
+  #fid .modal.on { display: flex; }
+  #fid .modal img { max-width: 90vw; max-height: 85vh; border-radius: 4px; }
+</style>
+  <h1>Driver Face ID</h1>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-tab="check">Driver check<span class="badge" id="b-check">0</span></button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="map">Driver mappings<span class="badge" id="b-map">0</span></button>
+  </div>
+  <div id="fid-body">Loading…</div>
+  <datalist id="fid-drivers"></datalist>
+  <div class="modal" id="fid-modal" role="dialog" aria-label="Full camera frame"><img alt="Full camera frame" id="fid-modal-img"></div>
+</div>
+<script>
+geotab.addin.driverFaceId = function () {
+  "use strict";
+  var SOL = "a0zpTijoMQ6K2aQLliLvAlw";
+  var api, session, tab = "check", filter = "";
+  var recs = [], drivers = [], allDrivers = [], byId = {}, byLabel = {}, cache = {};
+  var pageState = null, filterKey = "", filterNames = [], filterTimer = null;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var mk = function (tag, cls, text) {
+    var node = document.createElement(tag);
+    node.className = cls || "";
+    node.textContent = text == null ? "" : text;
+    return node;
+  };
+  var call = function (m, p) { return new Promise(function (ok, no) { api.call(m, p, ok, no); }); };
+  var errText = function (e) { return (e && (e.message || e.name)) || String(e); };
+  var parse = function (r) { return typeof r.details === "string" ? JSON.parse(r.details) : r.details; };
+  var when = function (iso) {
+    var d = new Date(iso), t = new Date(), y = new Date(t.getTime() - 864e5);
+    var hm = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    if (d.toDateString() === t.toDateString()) return "Today, " + hm;
+    if (d.toDateString() === y.toDateString()) return "Yesterday, " + hm;
+    return d.toLocaleDateString([], { month: "short", day: "numeric" }) + ", " + hm;
+  };
+  var stamp = function () { return new Date().toISOString(); };
+  var label = function (u) {
+    var n = ((u.firstName || "") + " " + (u.lastName || "")).trim() || u.name;
+    return u.employeeNo ? n + " (#" + u.employeeNo + ")" : n;
+  };
+  var initials = function (s) { return (s || "?").split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join(""); };
+
+  // ----- data -----
+  var load = function () {
+    return call("Get", { typeName: "AddInData", search: { addInId: SOL } }).then(function (rows) {
+      recs = rows.map(function (r) { return { id: r.id, groups: r.groups || [], d: parse(r) }; });
+    });
+  };
+  var save = function (r) { return call("Set", { typeName: "AddInData", entity: { id: r.id, addInId: SOL, groups: r.groups, details: r.d } }); };
+  var caps = function () { return recs.filter(function (r) { return r.d.kind === "capture"; }); };
+  var newest = function (a, b) { return a.d.ignitionOn < b.d.ignitionOn ? 1 : -1; };
+  var confirmedFor = function (id) { return caps().filter(function (c) { return c.d.status === "confirmed" && c.d.driverId === id; }).sort(newest); };
+  // Drivers: Geotab already limits results to the signed-in user's data access.
+  // On top of that, the dropdown follows the MyGeotab group filter (driver groups, sub-groups included).
+  var activeSorted = function (us) {
+    var t = new Date();
+    return us.filter(function (u) { return !u.activeTo || new Date(u.activeTo) > t; })
+      .sort(function (a, b) { return label(a).localeCompare(label(b)); });
+  };
+  var currentFilter = function () {
+    var f = [];
+    try { f = (pageState && pageState.getGroupFilter && pageState.getGroupFilter()) || []; } catch (e) { f = []; }
+    var ids = f.map(function (g) { return g.id; }).filter(function (id) { return id && id !== "GroupCompanyId"; });
+    return ids.sort();
+  };
+  var loadDrivers = function () {
+    var ids = currentFilter();
+    filterKey = ids.join(",");
+    var all = call("Get", { typeName: "User", search: { isDriver: true } });
+    var scoped = ids.length
+      ? call("Get", { typeName: "User", search: { isDriver: true, driverGroups: ids.map(function (id) { return { id: id }; }) } })
+      : all;
+    var names = ids.length
+      ? Promise.all(ids.map(function (id) { return call("Get", { typeName: "Group", search: { id: id } }); }))
+      : Promise.resolve([]);
+    return Promise.all([all, scoped, names]).then(function (res) {
+      allDrivers = activeSorted(res[0]);
+      drivers = activeSorted(res[1]);
+      filterNames = res[2].map(function (g) { return g[0] ? (g[0].name || g[0].id) : ""; }).filter(Boolean);
+      byId = {}; byLabel = {};
+      allDrivers.forEach(function (u) { byId[u.id] = u; byLabel[label(u)] = u; });
+    });
+  };
+  var watchFilter = function () {
+    clearInterval(filterTimer);
+    filterTimer = setInterval(function () {
+      if (currentFilter().join(",") !== filterKey) loadDrivers().then(render);
+    }, 1500);
+  };
+
+  // ----- images -----
+  var picture = function (mediaId, alt, frameId) {
+    var el = mk("img"); el.alt = alt; el.loading = "lazy";
+    if (!mediaId) return el;
+    var p = cache[mediaId];
+    if (!p) {
+      var fd = new FormData();
+      fd.append("JSON-RPC", JSON.stringify({ method: "DownloadMediaFile", params: { credentials: { database: session.database, userName: session.userName, sessionId: session.sessionId }, mediaFile: { id: mediaId } } }));
+      p = cache[mediaId] = fetch("https://" + window.location.host + "/apiv1", { method: "POST", body: fd })
+        .then(function (r) { if (!r.ok || (r.headers.get("Content-Type") || "").indexOf("image") !== 0) throw new Error("no image"); return r.blob(); })
+        .then(function (b) { return URL.createObjectURL(b); });
+    }
+    p.then(function (u) { el.src = u; }).catch(function () { el.alt = "Photo unavailable"; });
+    el.title = "Show full camera view";
+    el.onclick = function () { zoom(frameId || mediaId); };
+    return el;
+  };
+  var zoom = function (mediaId) {
+    var m = $("fid-modal"), mi = $("fid-modal-img"), tmp = picture(mediaId, "");
+    mi.removeAttribute("src");
+    var iv = setInterval(function () { if (tmp.src) { mi.src = tmp.src; clearInterval(iv); } }, 80);
+    m.classList.add("on");
+    m.onclick = function () { m.classList.remove("on"); clearInterval(iv); };
+  };
+  var faceBox = function (c, caption) {
+    var f = mk("div", "face");
+    f.appendChild(picture(c.d.cropMediaId, "Driver photo, unit " + c.d.unit, c.d.frameMediaId));
+    f.appendChild(mk("small", null, caption));
+    return f;
+  };
+  var onFileBox = function (driverId) {
+    var f = mk("div", "face"), ref = confirmedFor(driverId)[0];
+    if (ref) f.appendChild(picture(ref.d.cropMediaId, "Photo on file", ref.d.frameMediaId));
+    else f.appendChild(mk("div", "ini", initials(byId[driverId] ? label(byId[driverId]) : "")));
+    f.appendChild(mk("small", null, "On file"));
+    return f;
+  };
+  var where = function (c, extra) {
+    return mk("div", "where", "Unit " + c.d.unit + " · " + (c.d.site || "No group") + (extra ? " · " + extra : ""));
+  };
+
+  // ----- actions -----
+  var run = function (btns, msg, fn) {
+    btns.forEach(function (b) { b.disabled = true; });
+    msg.className = "msg"; msg.textContent = "Saving…";
+    return fn().then(function () { return load(); }).then(render).catch(function (e) {
+      btns.forEach(function (b) { b.disabled = false; });
+      msg.className = "msg bad"; msg.textContent = "Couldn't save. " + errText(e);
+    });
+  };
+  var assign = function (list, u) {
+    return Promise.all(list.map(function (c) {
+      c.d.status = "confirmed"; c.d.driverId = u.id; c.d.driverName = label(u); c.d.reviewer = session.userName; c.d.reviewedAt = stamp();
+      return save(c);
+    }));
+  };
+  var discard = function (list) {
+    return Promise.all(list.map(function (c) { c.d.status = "discarded"; c.d.reviewer = session.userName; c.d.reviewedAt = stamp(); return save(c); }));
+  };
+  // Searchable driver dropdown (Zenith-style select)
+  var dropdown = function (onPick) {
+    var box = mk("div", "dd"), trig = mk("button", "dd-trigger"), shown = mk("span", "ph", "Select driver"), chev = mk("span", "dd-chev");
+    var pop = mk("div", "dd-pop"), sw = mk("div", "dd-search"), q = mk("input"), list = mk("ul", "dd-list");
+    var picked = null, hl = 0, rows = [], showAll = false;
+    var foot = mk("div", "dd-foot"), scope = mk("span"), toggle = mk("button", "dd-link");
+    toggle.type = "button";
+    foot.appendChild(scope); foot.appendChild(toggle);
+    var source = function () { return showAll || !filterKey ? allDrivers : drivers; };
+    var paintFoot = function () {
+      foot.style.display = filterKey ? "flex" : "none";
+      scope.textContent = showAll ? "All drivers" : "In " + (filterNames.join(", ") || "selected groups");
+      toggle.textContent = showAll ? "Only selected groups" : "Show all drivers";
+    };
+    toggle.onmousedown = function (e) { e.preventDefault(); };
+    toggle.onclick = function () { showAll = !showAll; hl = 0; paintFoot(); paint(); q.focus(); };
+    trig.type = "button"; trig.setAttribute("aria-haspopup", "listbox"); trig.setAttribute("aria-expanded", "false"); trig.setAttribute("aria-label", "Driver");
+    q.type = "text"; q.placeholder = "Search drivers"; q.setAttribute("aria-label", "Search drivers");
+    list.setAttribute("role", "listbox");
+    trig.appendChild(shown); trig.appendChild(chev); sw.appendChild(q); pop.appendChild(sw); pop.appendChild(list); pop.appendChild(foot);
+    box.appendChild(trig); box.appendChild(pop);
+    var paint = function () {
+      list.textContent = "";
+      var f = q.value.trim().toLowerCase();
+      rows = source().filter(function (u) { return !f || label(u).toLowerCase().indexOf(f) >= 0; });
+      if (hl >= rows.length) hl = rows.length - 1;
+      if (hl < 0) hl = 0;
+      if (!rows.length) {
+        list.appendChild(mk("li", "dd-empty", f ? "No drivers match" : "No drivers in the selected groups"));
+        return;
+      }
+      rows.forEach(function (u, i) {
+        var cls = "dd-item" + (picked && picked.id === u.id ? " sel" : i === hl ? " hl" : "");
+        var li = mk("li", cls), nm = ((u.firstName || "") + " " + (u.lastName || "")).trim() || u.name;
+        li.setAttribute("role", "option");
+        li.appendChild(mk("span", null, nm));
+        if (u.employeeNo) li.appendChild(mk("small", null, "#" + u.employeeNo));
+        li.onmouseenter = function () { hl = i; Array.prototype.forEach.call(list.children, function (c, j) { c.classList.toggle("hl", j === i && !c.classList.contains("sel")); }); };
+        li.onmousedown = function (e) { e.preventDefault(); choose(u); };
+        list.appendChild(li);
+      });
+      var cur = list.children[hl];
+      if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: "nearest" });
+    };
+    var open = function () {
+      pop.classList.add("on"); trig.classList.add("open"); trig.setAttribute("aria-expanded", "true");
+      q.value = ""; hl = picked ? Math.max(0, source().indexOf(picked)) : 0; paintFoot(); paint(); q.focus();
+    };
+    var close = function () { pop.classList.remove("on"); trig.classList.remove("open"); trig.setAttribute("aria-expanded", "false"); };
+    var choose = function (u) {
+      picked = u; shown.className = "val"; shown.textContent = label(u); close(); trig.focus();
+      if (onPick) onPick(u);
+    };
+    trig.onclick = function () { if (pop.classList.contains("on")) close(); else open(); };
+    trig.onkeydown = function (e) { if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } };
+    q.oninput = function () { hl = 0; paint(); };
+    q.onkeydown = function (e) {
+      if (e.key === "ArrowDown") { e.preventDefault(); hl = Math.min(hl + 1, rows.length - 1); paint(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); hl = Math.max(hl - 1, 0); paint(); }
+      else if (e.key === "Enter") {
+        e.preventDefault();
+        var target = rows[hl];
+        if (target) {
+          choose(target);
+        }
+      }
+      else if (e.key === "Escape") { close(); trig.focus(); }
+    };
+    q.onblur = function () { setTimeout(close, 120); };
+    box.value = function () { return picked; };
+    box.openList = open;
+    return box;
+  };
+  var picker = function (onSave, msg, btns) {
+    var wrap = mk("span"), go = mk("button", "btn pri", "Save");
+    var dd = dropdown(function () { msg.className = "msg"; msg.textContent = ""; });
+    go.onclick = function () {
+      var u = dd.value();
+      if (!u) { msg.className = "msg bad"; msg.textContent = "Select a driver first."; dd.openList(); return; }
+      run(btns.concat([go]), msg, function () { return onSave(u); });
+    };
+    wrap.appendChild(dd); wrap.appendChild(document.createTextNode(" ")); wrap.appendChild(go);
+    wrap.focusInput = function () { dd.openList(); };
+    return wrap;
+  };
+
+  // ----- items needing a person -----
+  var checkItems = function () {
+    var out = [], seen = {};
+    caps().forEach(function (c) {
+      if (c.d.status === "needs_review") out.push({ type: c.d.suggestedDriverId ? "match" : "who", caps: [c], at: c.d.ignitionOn });
+      if (c.d.status === "grouped" && c.d.groupId) (seen[c.d.groupId] = seen[c.d.groupId] || []).push(c);
+    });
+    Object.keys(seen).forEach(function (g) { var cs = seen[g].sort(newest); out.push({ type: "who", caps: cs, at: cs[0].d.ignitionOn }); });
+    return out.sort(function (a, b) { return a.at < b.at ? 1 : -1; });
+  };
+
+  // ----- tab: driver check -----
+  var renderCheck = function (body) {
+    var items = checkItems();
+    if (!items.length) {
+      var e = mk("div", "empty"); e.appendChild(mk("b", null, "You're all caught up")); e.appendChild(document.createTextNode("New driver photos show up here when the system needs you to confirm who's driving.")); body.appendChild(e); return;
+    }
+    items.forEach(function (it) {
+      var c = it.caps[0], card = mk("div", "card"), faces = mk("div", "faces"), info = mk("div", "info"), acts = mk("div", "acts"), msg = mk("div", "msg");
+      var sug = it.type === "match" ? byId[c.d.suggestedDriverId] : null;
+      faces.appendChild(faceBox(c, when(c.d.ignitionOn)));
+      if (sug) { faces.appendChild(mk("span", "vs", "⇄")); faces.appendChild(onFileBox(sug.id)); }
+      card.appendChild(faces);
+      var extra = it.caps.length > 1 ? "seen " + it.caps.length + " times" : null;
+      info.appendChild(mk("p", "q", sug ? "Is this " + label(sug) + "?" : "Who is this?"));
+      info.appendChild(where(c, extra));
+      var no = mk("button", "btn ghost", "Not a driver");
+      if (sug) {
+        var yes = mk("button", "btn pri", "Yes, confirm"), other = mk("button", "btn", "Pick driver");
+        var btns = [yes, other, no];
+        yes.onclick = function () { run(btns, msg, function () { return assign(it.caps, sug); }); };
+        other.onclick = function () {
+          other.style.display = "none"; yes.style.display = "none";
+          var p = picker(function (u) { return assign(it.caps, u); }, msg, [no]);
+          acts.insertBefore(p, no); p.focusInput();
+        };
+        acts.appendChild(yes); acts.appendChild(other);
+        no.onclick = function () { run(btns, msg, function () { return discard(it.caps); }); };
+      } else {
+        acts.appendChild(picker(function (u) { return assign(it.caps, u); }, msg, [no]));
+        no.onclick = function () { run([no], msg, function () { return discard(it.caps); }); };
+      }
+      acts.appendChild(no);
+      info.appendChild(acts); info.appendChild(msg); card.appendChild(info); body.appendChild(card);
+    });
+  };
+
+  // ----- tab: driver mappings -----
+  var renderMap = function (body) {
+    var s = mk("input", "search"); s.type = "text"; s.placeholder = "Search drivers"; s.value = filter; s.setAttribute("aria-label", "Search drivers");
+    s.oninput = function () {
+      filter = s.value;
+      var caret = s.selectionStart;
+      render();
+      var box = document.querySelector("#fid .search");
+      if (box) {
+        box.focus();
+        box.setSelectionRange(caret, caret);
+      }
+    };
+    body.appendChild(s);
+    var mapped = drivers.filter(function (u) { return confirmedFor(u.id).length; });
+    var f = filter.trim().toLowerCase();
+    var shown = mapped.filter(function (u) { return !f || label(u).toLowerCase().indexOf(f) >= 0; });
+    if (!mapped.length) {
+      var e = mk("div", "empty"); e.appendChild(mk("b", null, "No drivers mapped yet")); e.appendChild(document.createTextNode("Confirm a driver on the Driver check tab and they'll appear here with their photos.")); body.appendChild(e);
+    } else {
+      var t = mk("table", "map"), hr = mk("tr");
+      ["Driver", "Photos on file", "Last confirmed drive"].forEach(function (h) { hr.appendChild(mk("th", null, h)); });
+      var th = mk("thead"); th.appendChild(hr); t.appendChild(th);
+      var tb = mk("tbody");
+      shown.forEach(function (u) {
+        var cs = confirmedFor(u.id), last = cs[0], tr = mk("tr");
+        var td1 = mk("td"); td1.appendChild(mk("div", "name", label(u))); td1.appendChild(mk("div", "sub", cs.length + " photo" + (cs.length === 1 ? "" : "s") + (cs.length < 3 ? " · more needed" : "")));
+        var td2 = mk("td"), th2 = mk("div", "thumbs");
+        cs.slice(0, 5).forEach(function (c) { th2.appendChild(picture(c.d.cropMediaId, label(u) + ", " + when(c.d.ignitionOn), c.d.frameMediaId)); });
+        td2.appendChild(th2);
+        var td3 = mk("td"); td3.appendChild(mk("div", null, when(last.d.ignitionOn))); td3.appendChild(mk("div", "sub", "Unit " + last.d.unit + " · " + (last.d.site || "No group")));
+        tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); tb.appendChild(tr);
+      });
+      t.appendChild(tb); body.appendChild(t);
+      if (!shown.length) body.appendChild(mk("div", "none", "No mapped drivers match \"" + filter + "\"."));
+    }
+    var missing = drivers.filter(function (u) { return !confirmedFor(u.id).length; });
+    if (missing.length) body.appendChild(mk("div", "none", "No photo yet (" + missing.length + "): " + missing.slice(0, 20).map(label).join(", ") + (missing.length > 20 ? "…" : "")));
+  };
+
+  // ----- shell -----
+  var render = function () {
+    var body = $("fid-body"); body.innerHTML = "";
+    $("b-check").textContent = checkItems().length;
+    $("b-map").textContent = drivers.filter(function (u) { return confirmedFor(u.id).length; }).length;
+    Array.prototype.forEach.call(document.querySelectorAll("#fid .tab"), function (t) { t.setAttribute("aria-selected", t.dataset.tab === tab ? "true" : "false"); });
+    (tab === "check" ? renderCheck : renderMap)(body);
+  };
+  Array.prototype.forEach.call(document.querySelectorAll("#fid .tab"), function (t) { t.onclick = function () { tab = t.dataset.tab; render(); }; });
+
+  return {
+    initialize: function (freshApi, state, callback) { api = freshApi; pageState = state; callback(); },
+    focus: function (freshApi, state) {
+      api = freshApi;
+      pageState = state || pageState;
+      api.getSession(function (s) {
+        session = s;
+        Promise.all([loadDrivers(), load()]).then(function () { render(); watchFilter(); })
+          .catch(function (e) { $("fid-body").textContent = "Couldn't load driver photos. " + errText(e); });
+      });
+    },
+    blur: function () { clearInterval(filterTimer); }
+  };
+};
+</script>
+</body>
+</html>
