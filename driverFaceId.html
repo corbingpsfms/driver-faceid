@@ -43,13 +43,39 @@
   #fid .count { color: var(--ink2); font-size: 13px; margin: 0 0 10px; }
   #fid .filters { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
   #fid .filters .dd { width: 220px; }
-  #fid .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 14px; }
-  #fid .pcard { background: #fff; border: 0; border-radius: 8px; box-shadow: 0 1px 3px rgba(31,40,51,.14), 0 1px 2px rgba(31,40,51,.08); padding: 8px 8px 10px; text-align: center; cursor: pointer; font: inherit; color: inherit; min-width: 0; }
+  #fid .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; }
+  #fid .cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  #fid .ccard { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(31,40,51,.14), 0 1px 2px rgba(31,40,51,.08); display: flex; flex-direction: column; min-width: 0; }
+  #fid .ccard-media { position: relative; aspect-ratio: 16 / 9; background: var(--bg1); border-radius: 8px 8px 0 0; overflow: hidden; }
+  #fid .ccard-media > img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: zoom-in; }
+  #fid .ccard-face { position: absolute; left: 10px; bottom: 10px; width: 84px; height: 84px; border: 2px solid #fff; border-radius: 6px; overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,.35); background: var(--bg1); }
+  #fid .ccard-face img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: zoom-in; }
+  #fid .ccard-time { position: absolute; right: 8px; top: 8px; background: rgba(31,40,51,.72); color: #fff; font-size: 12px; padding: 2px 8px; border-radius: 10px; }
+  #fid .ccard-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  #fid .ccard-where { font-size: 13px; color: var(--ink2); line-height: 1.4; }
+  #fid .ccard-where b { color: var(--ink); font-weight: 500; }
+  #fid .sugg { display: flex; align-items: center; gap: 10px; }
+  #fid .sugg .av { width: 36px; height: 36px; border-radius: 4px; overflow: hidden; flex: none; background: #ebf6ff; color: var(--blue); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; }
+  #fid .sugg .av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #fid .sugg .who { flex: 1; min-width: 0; }
+  #fid .sugg .who small { display: block; font-size: 11px; color: var(--ink2); }
+  #fid .sugg .who span { display: block; font-size: 14px; color: var(--blue-h); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #fid .okbtn { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--ok); background: #fff; color: var(--ok); font-size: 17px; line-height: 1; cursor: pointer; flex: none; display: flex; align-items: center; justify-content: center; padding: 0; }
+  #fid .okbtn:hover { background: var(--ok); color: #fff; }
+  #fid .okbtn:disabled { opacity: .5; cursor: default; }
+  #fid .ccard-acts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  #fid .ccard-acts .dd { flex: 1; width: auto; min-width: 150px; }
+  #fid .ccard-acts .grow { flex: 1; }
+  #fid .ccard-acts .pk { display: flex; gap: 6px; flex: 1 1 100%; min-width: 0; }
+  #fid button.small { font-size: 13px; padding: 5px 10px; }
+  #fid .ccard .msg { margin-top: 0; min-height: 0; }
+  #fid .pcard { background: #fff; border: 0; border-radius: 8px; box-shadow: 0 1px 3px rgba(31,40,51,.14), 0 1px 2px rgba(31,40,51,.08); padding: 10px 10px 12px; text-align: center; cursor: pointer; font: inherit; color: inherit; min-width: 0; }
   #fid .pcard:hover { box-shadow: 0 3px 10px rgba(31,40,51,.2); }
   #fid .pcard:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
   #fid .pcard img, #fid .pcard .ini { width: 100%; aspect-ratio: 1 / 1; height: auto; object-fit: cover; border-radius: 6px; background: var(--bg1); display: block; cursor: pointer; }
-  #fid .pcard .nm { font-size: 13px; font-weight: 500; margin-top: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  #fid .pcard .as { font-size: 11px; color: var(--ink2); margin-top: 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #fid .pcard .ini { font-size: 34px; }
+  #fid .pcard .nm { font-size: 14px; font-weight: 500; margin-top: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #fid .pcard .as { font-size: 12px; color: var(--ink2); margin-top: 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   #fid .pcard .as.muted { color: #8da4b9; font-style: italic; }
   #fid .sub { color: var(--ink2); font-size: 13px; }
   #fid .none { color: var(--ink2); font-size: 13px; margin-top: 14px; }
@@ -314,7 +340,7 @@ geotab.addin.driverFaceId = function () {
     return box;
   };
   var picker = function (onSave, msg, btns) {
-    var wrap = mk("span"), go = mk("button", "btn pri", "Save");
+    var wrap = mk("span", "pk"), go = mk("button", "btn pri small", "Save");
     var dd = dropdown(function () { msg.className = "msg"; msg.textContent = ""; });
     go.onclick = function () {
       var u = dd.value();
@@ -343,34 +369,88 @@ geotab.addin.driverFaceId = function () {
     if (!items.length) {
       var e = mk("div", "empty"); e.appendChild(mk("b", null, "You're all caught up")); e.appendChild(document.createTextNode("New driver photos show up here when the system needs you to confirm who's driving.")); body.appendChild(e); return;
     }
+    body.appendChild(mk("p", "count", items.length + " to check"));
+    var grid = mk("div", "cgrid");
     items.forEach(function (it) {
-      var c = it.caps[0], card = mk("div", "card"), faces = mk("div", "faces"), info = mk("div", "info"), acts = mk("div", "acts"), msg = mk("div", "msg");
-      var sug = it.type === "match" ? byId[c.d.suggestedDriverId] : null;
-      faces.appendChild(faceBox(c, when(c.d.ignitionOn)));
-      if (sug) { faces.appendChild(mk("span", "vs", "⇄")); faces.appendChild(onFileBox(sug.id)); }
-      card.appendChild(faces);
-      var extra = it.caps.length > 1 ? "seen " + it.caps.length + " times" : null;
-      info.appendChild(mk("p", "q", sug ? "Is this " + label(sug) + "?" : "Who is this?"));
-      info.appendChild(where(c, extra));
-      var no = mk("button", "btn ghost", "Not a driver");
-      if (sug) {
-        var yes = mk("button", "btn pri", "Yes, confirm"), other = mk("button", "btn", "Pick driver");
-        var btns = [yes, other, no];
-        yes.onclick = function () { run(btns, msg, function () { return assign(it.caps, sug); }); };
-        other.onclick = function () {
-          other.style.display = "none"; yes.style.display = "none";
-          var p = picker(function (u) { return assign(it.caps, u); }, msg, [no]);
-          acts.insertBefore(p, no); p.focusInput();
-        };
-        acts.appendChild(yes); acts.appendChild(other);
-        no.onclick = function () { run(btns, msg, function () { return discard(it.caps); }); };
-      } else {
-        acts.appendChild(picker(function (u) { return assign(it.caps, u); }, msg, [no]));
-        no.onclick = function () { run([no], msg, function () { return discard(it.caps); }); };
-      }
-      acts.appendChild(no);
-      info.appendChild(acts); info.appendChild(msg); card.appendChild(info); body.appendChild(card);
+      grid.appendChild(checkCard(it));
     });
+    body.appendChild(grid);
+  };
+  var avatar = function (driverId) {
+    var av = mk("div", "av"), ref = confirmedFor(driverId)[0];
+    if (ref) {
+      var img = picture(ref.d.cropMediaId, "Photo on file", ref.d.frameMediaId);
+      av.appendChild(img);
+    } else {
+      av.textContent = initials(byId[driverId] ? plainName(byId[driverId]) : "");
+    }
+    return av;
+  };
+  var checkCard = function (it) {
+    var c = it.caps[0], card = mk("div", "ccard"), media = mk("div", "ccard-media"), cb = mk("div", "ccard-body");
+    var sug = it.type === "match" ? byId[c.d.suggestedDriverId] : null;
+    // camera frame with the face crop inset, like Geotab's suggestion cards
+    media.appendChild(picture(c.d.frameMediaId || c.d.cropMediaId, "Camera view, unit " + c.d.unit, c.d.frameMediaId));
+    var inset = mk("div", "ccard-face");
+    inset.appendChild(picture(c.d.cropMediaId, "Driver face, unit " + c.d.unit, c.d.cropMediaId));
+    media.appendChild(inset);
+    media.appendChild(mk("span", "ccard-time", when(c.d.ignitionOn)));
+    card.appendChild(media);
+    var wh = mk("div", "ccard-where");
+    wh.appendChild(mk("b", null, "Unit " + c.d.unit));
+    var tail = " · " + (c.d.site || "No group");
+    if (it.caps.length > 1) {
+      tail += " · seen " + it.caps.length + " times";
+    }
+    wh.appendChild(document.createTextNode(tail));
+    cb.appendChild(wh);
+    var row = mk("div", "sugg"), who = mk("div", "who"), acts = mk("div", "ccard-acts"), msg = mk("div", "msg");
+    var no = mk("button", "btn ghost small", "Not a driver");
+    no.type = "button";
+    if (sug) {
+      row.appendChild(avatar(sug.id));
+      who.appendChild(mk("small", null, "Suggested driver"));
+      who.appendChild(mk("span", null, label(sug)));
+      row.appendChild(who);
+      var yes = mk("button", "okbtn", "✓");
+      yes.type = "button";
+      yes.title = "Yes, this is " + label(sug);
+      yes.setAttribute("aria-label", yes.title);
+      row.appendChild(yes);
+      var other = mk("button", "btn small", "Pick another driver");
+      other.type = "button";
+      var btns = [yes, other, no];
+      yes.onclick = function () {
+        run(btns, msg, function () { return assign(it.caps, sug); });
+      };
+      other.onclick = function () {
+        other.style.display = "none";
+        var p = picker(function (u) { return assign(it.caps, u); }, msg, [yes, no]);
+        acts.insertBefore(p, acts.firstChild);
+        p.focusInput();
+      };
+      no.onclick = function () {
+        run(btns, msg, function () { return discard(it.caps); });
+      };
+      acts.appendChild(other);
+      acts.appendChild(mk("span", "grow"));
+    } else {
+      var q = mk("div", "av", "?");
+      row.appendChild(q);
+      who.appendChild(mk("small", null, "Unknown driver"));
+      who.appendChild(mk("span", null, "Who is this?"));
+      row.appendChild(who);
+      acts.appendChild(picker(function (u) { return assign(it.caps, u); }, msg, [no]));
+      no.onclick = function () {
+        run([no], msg, function () { return discard(it.caps); });
+      };
+    }
+    acts.appendChild(no);
+    cb.appendChild(row);
+    cb.appendChild(acts);
+    cb.appendChild(msg);
+    card.appendChild(cb);
+    return card;
   };
 
   // ----- tab: driver mappings -----
