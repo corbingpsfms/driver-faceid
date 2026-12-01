@@ -40,15 +40,28 @@
   #fid .msg.ok { color: var(--ok); } #fid .msg.bad { color: var(--err); }
   #fid .empty { text-align: center; color: var(--ink2); padding: 48px 0; }
   #fid .empty b { display: block; color: var(--ink); font-size: 16px; font-weight: 500; margin-bottom: 4px; }
-  #fid .search { margin-bottom: 12px; }
-  #fid table.map { width: 100%; border-collapse: collapse; }
-  #fid table.map th { text-align: left; font-weight: 500; color: var(--ink2); font-size: 12px; padding: 8px; border-bottom: 1px solid var(--line); background: var(--bg0); }
-  #fid table.map td { padding: 10px 8px; border-bottom: 1px solid var(--bg2); vertical-align: middle; }
-  #fid .thumbs { display: flex; gap: 6px; }
-  #fid .thumbs img { width: 56px; height: 56px; border-radius: 4px; object-fit: cover; background: var(--bg1); cursor: zoom-in; }
-  #fid .name { font-weight: 500; }
-  #fid .sub { color: var(--ink2); font-size: 12px; }
+  #fid .count { color: var(--ink2); font-size: 13px; margin: 0 0 10px; }
+  #fid .filters { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+  #fid .filters .dd { width: 220px; }
+  #fid .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 14px; }
+  #fid .pcard { background: #fff; border: 0; border-radius: 8px; box-shadow: 0 1px 3px rgba(31,40,51,.14), 0 1px 2px rgba(31,40,51,.08); padding: 8px 8px 10px; text-align: center; cursor: pointer; font: inherit; color: inherit; min-width: 0; }
+  #fid .pcard:hover { box-shadow: 0 3px 10px rgba(31,40,51,.2); }
+  #fid .pcard:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  #fid .pcard img, #fid .pcard .ini { width: 100%; aspect-ratio: 1 / 1; height: auto; object-fit: cover; border-radius: 6px; background: var(--bg1); display: block; cursor: pointer; }
+  #fid .pcard .nm { font-size: 13px; font-weight: 500; margin-top: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #fid .pcard .as { font-size: 11px; color: var(--ink2); margin-top: 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #fid .pcard .as.muted { color: #8da4b9; font-style: italic; }
+  #fid .sub { color: var(--ink2); font-size: 13px; }
   #fid .none { color: var(--ink2); font-size: 13px; margin-top: 14px; }
+  #fid .sheet { position: fixed; inset: 0; background: rgba(31,40,51,.5); display: none; align-items: center; justify-content: center; z-index: 9998; }
+  #fid .sheet.on { display: flex; }
+  #fid .sheet-box { background: #fff; border-radius: 8px; padding: 20px 24px; width: min(640px, 92vw); max-height: 85vh; overflow: auto; box-shadow: 0 8px 24px rgba(31,40,51,.25); }
+  #fid .sheet-box h2 { font-size: 18px; font-weight: 500; margin: 0 0 4px; }
+  #fid .sheet-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin: 16px 0; }
+  #fid .sheet-photos img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 6px; background: var(--bg1); cursor: zoom-in; }
+  #fid .sheet-foot { display: flex; justify-content: flex-end; }
+  #fid .dd-item:hover { background: #e6ebef; }
+  #fid .dd-item.sel:hover { background: var(--blue); }
   #fid .dd { position: relative; display: inline-block; width: 260px; vertical-align: middle; }
   #fid .dd-trigger { width: 100%; height: 36px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px; font: inherit; font-size: 14px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; text-align: left; }
   #fid .dd-trigger:hover { border-color: #748faa; }
@@ -83,13 +96,16 @@
   </div>
   <div id="fid-body">Loading…</div>
   <datalist id="fid-drivers"></datalist>
+  <div class="sheet" id="fid-sheet" role="dialog" aria-label="Driver profile"><div class="sheet-box" id="fid-sheet-box"></div></div>
   <div class="modal" id="fid-modal" role="dialog" aria-label="Full camera frame"><img alt="Full camera frame" id="fid-modal-img"></div>
 </div>
 <script>
 geotab.addin.driverFaceId = function () {
   "use strict";
   var SOL = "a0zpTijoMQ6K2aQLliLvAlw";
-  var api, session, tab = "check", filter = "";
+  var api, session, tab = "check";
+  var mf = { driver: "", asset: "", status: "" };
+  var STATUS = { ok: "Mapped", few: "Needs more photos", none: "No photo yet" };
   var recs = [], drivers = [], allDrivers = [], byId = {}, byLabel = {}, cache = {};
   var pageState = null, filterKey = "", filterNames = [], filterTimer = null;
 
@@ -358,43 +374,193 @@ geotab.addin.driverFaceId = function () {
   };
 
   // ----- tab: driver mappings -----
-  var renderMap = function (body) {
-    var s = mk("input", "search"); s.type = "text"; s.placeholder = "Search drivers"; s.value = filter; s.setAttribute("aria-label", "Search drivers");
-    s.oninput = function () {
-      filter = s.value;
-      var caret = s.selectionStart;
-      render();
-      var box = document.querySelector("#fid .search");
-      if (box) {
-        box.focus();
-        box.setSelectionRange(caret, caret);
+  // Simple Zenith-style filter select (Driver / Asset / Status), with an "All" option to clear it
+  var select = function (ph, opts, cur, onPick) {
+    var box = mk("div", "dd"), trig = mk("button", "dd-trigger"), chev = mk("span", "dd-chev");
+    var pop = mk("div", "dd-pop"), sw = mk("div", "dd-search"), q = mk("input"), list = mk("ul", "dd-list");
+    var curOpt = opts.filter(function (o) { return o.v === cur; })[0];
+    var shown = mk("span", curOpt ? "val" : "ph", curOpt ? curOpt.t : ph);
+    var searchable = opts.length > 8;
+    trig.type = "button";
+    trig.setAttribute("aria-label", ph);
+    q.type = "text";
+    q.placeholder = "Search";
+    q.setAttribute("aria-label", "Search " + ph);
+    list.setAttribute("role", "listbox");
+    trig.appendChild(shown);
+    trig.appendChild(chev);
+    if (searchable) {
+      sw.appendChild(q);
+      pop.appendChild(sw);
+    }
+    pop.appendChild(list);
+    box.appendChild(trig);
+    box.appendChild(pop);
+    var close = function () {
+      pop.classList.remove("on");
+      trig.classList.remove("open");
+    };
+    var item = function (text, value) {
+      var li = mk("li", "dd-item" + (value === cur && value !== "" ? " sel" : ""));
+      li.setAttribute("role", "option");
+      li.appendChild(mk("span", null, text));
+      li.onmousedown = function (e) {
+        e.preventDefault();
+        close();
+        onPick(value);
+      };
+      return li;
+    };
+    var paint = function () {
+      list.textContent = "";
+      var f = q.value.trim().toLowerCase();
+      list.appendChild(item("All", ""));
+      opts.forEach(function (o) {
+        var hit = !f || o.t.toLowerCase().indexOf(f) >= 0;
+        if (hit) {
+          list.appendChild(item(o.t, o.v));
+        }
+      });
+    };
+    trig.onclick = function () {
+      if (pop.classList.contains("on")) {
+        close();
+        return;
+      }
+      pop.classList.add("on");
+      trig.classList.add("open");
+      q.value = "";
+      paint();
+      if (searchable) {
+        q.focus();
       }
     };
-    body.appendChild(s);
-    var mapped = drivers.filter(function (u) { return confirmedFor(u.id).length; });
-    var f = filter.trim().toLowerCase();
-    var shown = mapped.filter(function (u) { return !f || label(u).toLowerCase().indexOf(f) >= 0; });
-    if (!mapped.length) {
-      var e = mk("div", "empty"); e.appendChild(mk("b", null, "No drivers mapped yet")); e.appendChild(document.createTextNode("Confirm a driver on the Driver check tab and they'll appear here with their photos.")); body.appendChild(e);
-    } else {
-      var t = mk("table", "map"), hr = mk("tr");
-      ["Driver", "Photos on file", "Last confirmed drive"].forEach(function (h) { hr.appendChild(mk("th", null, h)); });
-      var th = mk("thead"); th.appendChild(hr); t.appendChild(th);
-      var tb = mk("tbody");
-      shown.forEach(function (u) {
-        var cs = confirmedFor(u.id), last = cs[0], tr = mk("tr");
-        var td1 = mk("td"); td1.appendChild(mk("div", "name", label(u))); td1.appendChild(mk("div", "sub", cs.length + " photo" + (cs.length === 1 ? "" : "s") + (cs.length < 3 ? " · more needed" : "")));
-        var td2 = mk("td"), th2 = mk("div", "thumbs");
-        cs.slice(0, 5).forEach(function (c) { th2.appendChild(picture(c.d.cropMediaId, label(u) + ", " + when(c.d.ignitionOn), c.d.frameMediaId)); });
-        td2.appendChild(th2);
-        var td3 = mk("td"); td3.appendChild(mk("div", null, when(last.d.ignitionOn))); td3.appendChild(mk("div", "sub", "Unit " + last.d.unit + " · " + (last.d.site || "No group")));
-        tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); tb.appendChild(tr);
-      });
-      t.appendChild(tb); body.appendChild(t);
-      if (!shown.length) body.appendChild(mk("div", "none", "No mapped drivers match \"" + filter + "\"."));
+    trig.onblur = function () {
+      setTimeout(function () {
+        if (document.activeElement !== q) {
+          close();
+        }
+      }, 150);
+    };
+    q.oninput = function () {
+      paint();
+    };
+    q.onblur = function () {
+      setTimeout(close, 150);
+    };
+    return box;
+  };
+  var profile = function (u) {
+    var cs = confirmedFor(u.id), n = cs.length;
+    return { u: u, cs: cs, last: cs[0], status: n === 0 ? "none" : n < 3 ? "few" : "ok" };
+  };
+  var plainName = function (u) {
+    return ((u.firstName || "") + " " + (u.lastName || "")).trim() || u.name;
+  };
+  var openProfile = function (p) {
+    var sheet = $("fid-sheet"), box = $("fid-sheet-box");
+    box.textContent = "";
+    box.appendChild(mk("h2", null, label(p.u)));
+    var line = p.cs.length + " photo" + (p.cs.length === 1 ? "" : "s") + " on file";
+    if (p.last) {
+      line += " · Last confirmed drive " + when(p.last.d.ignitionOn) + " · Unit " + p.last.d.unit + " · " + (p.last.d.site || "No group");
     }
-    var missing = drivers.filter(function (u) { return !confirmedFor(u.id).length; });
-    if (missing.length) body.appendChild(mk("div", "none", "No photo yet (" + missing.length + "): " + missing.slice(0, 20).map(label).join(", ") + (missing.length > 20 ? "…" : "")));
+    box.appendChild(mk("div", "sub", line));
+    if (p.status === "few") {
+      box.appendChild(mk("div", "sub", "A few more confirmed photos will make matching more reliable."));
+    }
+    if (p.cs.length) {
+      var grid = mk("div", "sheet-photos");
+      p.cs.slice(0, 30).forEach(function (c) {
+        grid.appendChild(picture(c.d.cropMediaId, plainName(p.u) + ", " + when(c.d.ignitionOn), c.d.frameMediaId));
+      });
+      box.appendChild(grid);
+    } else {
+      box.appendChild(mk("div", "none", "No confirmed photos yet. Confirm this driver on the Driver check tab."));
+    }
+    var foot = mk("div", "sheet-foot"), shut = mk("button", "btn", "Close");
+    shut.type = "button";
+    foot.appendChild(shut);
+    box.appendChild(foot);
+    var hide = function () {
+      sheet.classList.remove("on");
+    };
+    shut.onclick = hide;
+    sheet.onclick = function (e) {
+      if (e.target === sheet) {
+        hide();
+      }
+    };
+    sheet.classList.add("on");
+    shut.focus();
+  };
+  var profileCard = function (p) {
+    var card = mk("button", "pcard"), name = plainName(p.u);
+    card.type = "button";
+    if (p.last) {
+      var img = picture(p.last.d.cropMediaId, name);
+      img.onclick = null;
+      img.removeAttribute("title");
+      card.appendChild(img);
+    } else {
+      card.appendChild(mk("div", "ini", initials(name)));
+    }
+    card.appendChild(mk("div", "nm", name));
+    card.appendChild(p.last ? mk("div", "as", p.last.d.unit) : mk("div", "as muted", "No photo yet"));
+    card.title = p.last ? name + " · last drive " + when(p.last.d.ignitionOn) + " · " + (p.last.d.site || "No group") : name;
+    card.onclick = function () {
+      openProfile(p);
+    };
+    return card;
+  };
+  var renderMap = function (body) {
+    if (!drivers.length) {
+      var e = mk("div", "empty");
+      e.appendChild(mk("b", null, "No drivers in the selected groups"));
+      e.appendChild(document.createTextNode("Change the group filter at the top of MyGeotab to see more drivers."));
+      body.appendChild(e);
+      return;
+    }
+    var profs = drivers.map(profile).sort(function (a, b) {
+      if (!!a.last !== !!b.last) {
+        return a.last ? -1 : 1;
+      }
+      return label(a.u).localeCompare(label(b.u));
+    });
+    var units = {};
+    profs.forEach(function (p) {
+      if (p.last) {
+        units[p.last.d.unit] = true;
+      }
+    });
+    var redraw = function (key) {
+      return function (v) {
+        mf[key] = v;
+        render();
+      };
+    };
+    var bar = mk("div", "filters");
+    bar.appendChild(select("Driver", profs.map(function (p) { return { v: p.u.id, t: label(p.u) }; }), mf.driver, redraw("driver")));
+    bar.appendChild(select("Asset", Object.keys(units).sort().map(function (k) { return { v: k, t: k }; }), mf.asset, redraw("asset")));
+    bar.appendChild(select("Status", Object.keys(STATUS).map(function (k) { return { v: k, t: STATUS[k] }; }), mf.status, redraw("status")));
+    var shown = profs.filter(function (p) {
+      if (mf.driver && p.u.id !== mf.driver) return false;
+      if (mf.asset && !(p.last && p.last.d.unit === mf.asset)) return false;
+      if (mf.status && p.status !== mf.status) return false;
+      return true;
+    });
+    var filtered = mf.driver || mf.asset || mf.status;
+    body.appendChild(mk("p", "count", shown.length + " profile" + (shown.length === 1 ? "" : "s") + (filtered ? " of " + profs.length : "")));
+    body.appendChild(bar);
+    if (!shown.length) {
+      body.appendChild(mk("div", "none", "No drivers match these filters."));
+      return;
+    }
+    var grid = mk("div", "grid");
+    shown.forEach(function (p) {
+      grid.appendChild(profileCard(p));
+    });
+    body.appendChild(grid);
   };
 
   // ----- shell -----
