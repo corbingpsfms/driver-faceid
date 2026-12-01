@@ -8,14 +8,14 @@
 <div id="fid">
 <style>
   #fid { --blue:#0078d3; --blue-h:#005aa8; --blue-a:#004080; --ink:#1f2833; --ink2:#4e677e; --line:#c0ccd8; --bg0:#f9fafb; --bg1:#f2f5f7; --bg2:#d9e1e8; --err:#c51a11; --ok:#1d7f3f;
-         font-family: Roboto, "Segoe UI", Segoe, "Helvetica Neue", Helvetica, sans-serif; color: var(--ink); font-size: 14px; padding: 16px 24px; max-width: 980px; }
+         font-family: Roboto, "Segoe UI", Segoe, "Helvetica Neue", Helvetica, sans-serif; color: var(--ink); font-size: 14px; padding: 16px 24px; box-sizing: border-box; width: 100%; }
   #fid h1 { font-size: 20px; font-weight: 500; margin: 0 0 12px; }
   #fid .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
   #fid .tab { background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 14px; font: inherit; color: var(--ink2); cursor: pointer; }
   #fid .tab[aria-selected="true"] { color: var(--blue); border-bottom-color: var(--blue); font-weight: 500; }
   #fid .badge { background: var(--bg2); color: var(--ink); border-radius: 10px; padding: 0 7px; margin-left: 6px; font-size: 12px; }
   #fid .tab[aria-selected="true"] .badge { background: var(--blue); color: #fff; }
-  #fid .card { border: 1px solid var(--line); border-radius: 4px; background: #fff; padding: 16px; margin-bottom: 12px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  #fid .card { border: 1px solid var(--line); border-radius: 4px; background: #fff; padding: 16px; margin-bottom: 12px; max-width: 980px; box-sizing: border-box; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
   #fid .faces { display: flex; align-items: center; gap: 10px; }
   #fid .face { text-align: center; }
   #fid .face img, #fid .face .ini { width: 112px; height: 112px; border-radius: 4px; object-fit: cover; background: var(--bg1); display: block; }
