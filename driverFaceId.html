@@ -424,12 +424,16 @@ geotab.addin.driverFaceId = function () {
     return card;
   };
   var renderCheck = function (body) {
-    var items = checkView === "bad" ? bad : checkItems(), bar = mk("div", "filters");
-    body.appendChild(mk("p", "count", checkView === "bad" ? items.length + " picture" + (items.length === 1 ? "" : "s") + " without a usable face, last " + BAD_DAYS + " days" : items.length + " to check"));
-    bar.appendChild(select("Show", [{ v: "todo", t: "Needs checking" }, { v: "bad", t: "No face found" }], checkView, function (v) {
-      checkView = v || "todo";
+    // checkView: "todo", "bad" or "" (both, newest first)
+    var todo = checkItems(), bar = mk("div", "filters");
+    var badItems = bad.map(function (c) { return { bad: c, at: c.d.ignitionOn }; });
+    var items = checkView === "todo" ? todo : checkView === "bad" ? badItems : todo.concat(badItems).sort(function (a, b) { return a.at < b.at ? 1 : -1; });
+    var badText = bad.length + " without a usable face, last " + BAD_DAYS + " days";
+    body.appendChild(mk("p", "count", checkView === "bad" ? badText : todo.length + " to check" + (checkView ? "" : " · " + badText)));
+    bar.appendChild(select("All", [{ v: "todo", t: "Needs checking" }, { v: "bad", t: "No face found" }], checkView, function (v) {
+      checkView = v;
       shownMax = 24;
-      if (checkView !== "bad") { render(); return; }
+      if (v === "todo") { render(); return; }
       $("fid-body").textContent = "Loading…";
       loadBad().then(render).catch(function (e) { $("fid-body").textContent = "Couldn't load pictures. " + errText(e); });
     }));
@@ -441,7 +445,7 @@ geotab.addin.driverFaceId = function () {
       body.appendChild(e);
       return;
     }
-    cards(body, items, checkView === "bad" ? badCard : checkCard);
+    cards(body, items, function (it) { return it.bad ? badCard(it.bad) : checkCard(it); });
   };
   var avatar = function (driverId) {
     var av = mk("div", "av"), ref = confirmedFor(driverId)[0];
@@ -749,7 +753,7 @@ geotab.addin.driverFaceId = function () {
   // ----- tab: tamper -----
   var VIEWS = { open: "Blocked now", cleared: "Clear again", resolved: "Marked fixed", dismissed: "Not tamper" };
   var tampers = function (st) {
-    return recs.filter(function (r) { return r.d.kind === "tamper" && r.d.status === st; })
+    return recs.filter(function (r) { return r.d.kind === "tamper" && (!st || r.d.status === st); })
       .sort(function (a, b) { return (b.d.lastSeen || b.d.ts) - (a.d.lastSeen || a.d.ts); });
   };
   var clock = function (ts) { return when(new Date(ts * 1000).toISOString()); };
@@ -801,8 +805,9 @@ geotab.addin.driverFaceId = function () {
   var renderTamper = function (body) {
     var rows = tampers(tamperView), bar = mk("div", "filters");
     body.appendChild(mk("p", "count", rows.length + (rows.length === 1 ? " camera" : " cameras")));
-    bar.appendChild(select("Status", Object.keys(VIEWS).map(function (k) { return { v: k, t: VIEWS[k] }; }), tamperView, function (v) {
-      tamperView = v || "open";
+    bar.appendChild(select("All", Object.keys(VIEWS).map(function (k) { return { v: k, t: VIEWS[k] }; }), tamperView, function (v) {
+      tamperView = v;
+      shownMax = 24;
       render();
     }));
     body.appendChild(bar);
