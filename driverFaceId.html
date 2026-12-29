@@ -91,6 +91,7 @@
   #fid .fix { border-top: 1px solid var(--bg2); padding-top: 12px; margin-bottom: 12px; }
   #fid .fix p { margin: 0 0 8px; }
   #fid .fix .pk { display: flex; gap: 6px; }
+  #fid button.more { display: block; margin: 18px auto 4px; }
   #fid .badge.alert, #fid .tab[aria-selected="true"] .badge.alert { background: var(--err); color: #fff; }
   #fid .sheet-foot { display: flex; justify-content: flex-end; }
   #fid .dd-item:hover { background: #e6ebef; }
@@ -138,7 +139,7 @@ geotab.addin.driverFaceId = function () {
   "use strict";
   var SOL = "a0zpTijoMQ6K2aQLliLvAlw";
   var api, session, tab = "check";
-  var mf = { driver: "", asset: "", status: "" }, tamperView = "open";
+  var mf = { driver: "", asset: "", status: "" }, tamperView = "open", checkView = "todo", bad = [], shownMax = 24;
   var STATUS = { ok: "Mapped", few: "Needs more photos", none: "No photo yet" };
   var recs = [], drivers = [], allDrivers = [], byId = {}, byLabel = {}, cache = {};
   var pageState = null, filterKey = "", filterNames = [], filterTimer = null;
@@ -225,44 +226,53 @@ geotab.addin.driverFaceId = function () {
   };
 
   // ----- images -----
-  var picture = function (mediaId, alt, frameId) {
-    var el = mk("img"); el.alt = alt; el.loading = "lazy";
-    if (!mediaId) return el;
-    var p = cache[mediaId];
-    if (!p) {
+  var fetchImage = function (mediaId) {
+    if (!cache[mediaId]) {
       var fd = new FormData();
       fd.append("JSON-RPC", JSON.stringify({ method: "DownloadMediaFile", params: { credentials: { database: session.database, userName: session.userName, sessionId: session.sessionId }, mediaFile: { id: mediaId } } }));
-      p = cache[mediaId] = fetch("https://" + window.location.host + "/apiv1", { method: "POST", body: fd })
+      cache[mediaId] = fetch("https://" + window.location.host + "/apiv1", { method: "POST", body: fd })
         .then(function (r) { if (!r.ok || (r.headers.get("Content-Type") || "").indexOf("image") !== 0) throw new Error("no image"); return r.blob(); })
         .then(function (b) { return URL.createObjectURL(b); });
     }
+    return cache[mediaId];
+  };
+  // face = [x, y, width, height] as fractions of the full picture
+  var cutFace = function (mediaId, face) {
+    var key = mediaId + "#face";
+    if (!cache[key]) {
+      cache[key] = fetchImage(mediaId).then(function (url) {
+        return new Promise(function (ok, no) {
+          var im = new Image();
+          im.onload = function () {
+            var cv = document.createElement("canvas"), W = im.naturalWidth, H = im.naturalHeight;
+            var side = Math.min(face[2] * W, face[3] * H);
+            var x = (face[0] + face[2] / 2) * W - side / 2, y = (face[1] + face[3] / 2) * H - side / 2;
+            cv.width = cv.height = 240;
+            cv.getContext("2d").drawImage(im, x, y, side, side, 0, 0, 240, 240);
+            ok(cv.toDataURL("image/jpeg", 0.9));
+          };
+          im.onerror = function () { no(new Error("no image")); };
+          im.src = url;
+        });
+      });
+    }
+    return cache[key];
+  };
+  var show = function (p, alt, zoomId) {
+    var el = mk("img"); el.alt = alt;
     p.then(function (u) { el.src = u; }).catch(function () { el.alt = "Photo unavailable"; });
     el.title = "Show full camera view";
-    el.onclick = function () { zoom(frameId || mediaId); };
+    el.onclick = function () { zoom(zoomId); };
     return el;
   };
+  var picture = function (mediaId, alt) { return show(fetchImage(mediaId), alt, mediaId); };
+  var facePic = function (d, alt) { return show(d.face ? cutFace(d.frameMediaId, d.face) : fetchImage(d.frameMediaId), alt, d.frameMediaId); };
   var zoom = function (mediaId) {
     var m = $("fid-modal"), mi = $("fid-modal-img"), tmp = picture(mediaId, "");
     mi.removeAttribute("src");
     var iv = setInterval(function () { if (tmp.src) { mi.src = tmp.src; clearInterval(iv); } }, 80);
     m.classList.add("on");
     m.onclick = function () { m.classList.remove("on"); clearInterval(iv); };
-  };
-  var faceBox = function (c, caption) {
-    var f = mk("div", "face");
-    f.appendChild(picture(c.d.cropMediaId, "Driver photo, unit " + c.d.unit, c.d.frameMediaId));
-    f.appendChild(mk("small", null, caption));
-    return f;
-  };
-  var onFileBox = function (driverId) {
-    var f = mk("div", "face"), ref = confirmedFor(driverId)[0];
-    if (ref) f.appendChild(picture(ref.d.cropMediaId, "Photo on file", ref.d.frameMediaId));
-    else f.appendChild(mk("div", "ini", initials(byId[driverId] ? label(byId[driverId]) : "")));
-    f.appendChild(mk("small", null, "On file"));
-    return f;
-  };
-  var where = function (c, extra) {
-    return mk("div", "where", "Unit " + c.d.unit + " · " + (c.d.site || "No group") + (extra ? " · " + extra : ""));
   };
 
   // ----- actions -----
@@ -380,23 +390,63 @@ geotab.addin.driverFaceId = function () {
     return out.sort(function (a, b) { return a.at < b.at ? 1 : -1; });
   };
 
-  // ----- tab: driver check -----
-  var renderCheck = function (body) {
-    var items = checkItems();
-    if (!items.length) {
-      var e = mk("div", "empty"); e.appendChild(mk("b", null, "You're all caught up")); e.appendChild(document.createTextNode("New driver photos show up here when the system needs you to confirm who's driving.")); body.appendChild(e); return;
-    }
-    body.appendChild(mk("p", "count", items.length + " to check"));
+  // long lists: pictures are only downloaded for the cards on screen
+  var cards = function (body, list, make) {
     var grid = mk("div", "cgrid");
-    items.forEach(function (it) {
-      grid.appendChild(checkCard(it));
-    });
+    list.slice(0, shownMax).forEach(function (x) { grid.appendChild(make(x)); });
     body.appendChild(grid);
+    if (list.length > shownMax) {
+      var more = mk("button", "btn more", "Show more (" + (list.length - shownMax) + " left)");
+      more.type = "button";
+      more.onclick = function () { shownMax += 24; render(); };
+      body.appendChild(more);
+    }
+  };
+
+  // ----- tab: driver check -----
+  var BAD_DAYS = 3;
+  var loadBad = function () {
+    var since = Math.floor(Date.now() / 1000) - BAD_DAYS * 86400;
+    return call("Get", { typeName: "AddInData", search: { addInId: SOL, whereClause: "badTs >= " + since } }).then(function (rows) {
+      bad = rows.map(function (r) { return { id: r.id, d: parse(r) }; }).sort(newest);
+    });
+  };
+  var badCard = function (c) {
+    var card = mk("div", "ccard"), media = mk("div", "ccard-media"), cb = mk("div", "ccard-body"), wh = mk("div", "ccard-where");
+    media.appendChild(picture(c.d.frameMediaId, "Camera view, unit " + c.d.unit));
+    media.appendChild(mk("span", "ccard-time", when(c.d.ignitionOn)));
+    card.appendChild(media);
+    wh.appendChild(mk("b", null, "Unit " + c.d.unit));
+    wh.appendChild(document.createTextNode(" · " + (c.d.site || "No group")));
+    cb.appendChild(wh);
+    cb.appendChild(mk("div", "sub", c.d.status === "blocked" ? (c.d.reason === "black picture" ? "Black picture" : "Camera looks covered") : "No face found"));
+    card.appendChild(cb);
+    return card;
+  };
+  var renderCheck = function (body) {
+    var items = checkView === "bad" ? bad : checkItems(), bar = mk("div", "filters");
+    body.appendChild(mk("p", "count", checkView === "bad" ? items.length + " picture" + (items.length === 1 ? "" : "s") + " without a usable face, last " + BAD_DAYS + " days" : items.length + " to check"));
+    bar.appendChild(select("Show", [{ v: "todo", t: "Needs checking" }, { v: "bad", t: "No face found" }], checkView, function (v) {
+      checkView = v || "todo";
+      shownMax = 24;
+      if (checkView !== "bad") { render(); return; }
+      $("fid-body").textContent = "Loading…";
+      loadBad().then(render).catch(function (e) { $("fid-body").textContent = "Couldn't load pictures. " + errText(e); });
+    }));
+    body.appendChild(bar);
+    if (!items.length) {
+      var e = mk("div", "empty");
+      e.appendChild(mk("b", null, checkView === "bad" ? "Nothing here" : "You're all caught up"));
+      e.appendChild(document.createTextNode(checkView === "bad" ? "Pictures where no face could be found show up here." : "New driver photos show up here when the system needs you to confirm who's driving."));
+      body.appendChild(e);
+      return;
+    }
+    cards(body, items, checkView === "bad" ? badCard : checkCard);
   };
   var avatar = function (driverId) {
     var av = mk("div", "av"), ref = confirmedFor(driverId)[0];
     if (ref) {
-      var img = picture(ref.d.cropMediaId, "Photo on file", ref.d.frameMediaId);
+      var img = facePic(ref.d, "Photo on file");
       av.appendChild(img);
     } else {
       av.textContent = initials(byId[driverId] ? plainName(byId[driverId]) : "");
@@ -407,9 +457,9 @@ geotab.addin.driverFaceId = function () {
     var c = it.caps[0], card = mk("div", "ccard"), media = mk("div", "ccard-media"), cb = mk("div", "ccard-body");
     var sug = it.type === "match" ? byId[c.d.suggestedDriverId] : null;
     // camera frame with the face crop inset, like Geotab's suggestion cards
-    media.appendChild(picture(c.d.frameMediaId || c.d.cropMediaId, "Camera view, unit " + c.d.unit, c.d.frameMediaId));
+    media.appendChild(picture(c.d.frameMediaId, "Camera view, unit " + c.d.unit));
     var inset = mk("div", "ccard-face");
-    inset.appendChild(picture(c.d.cropMediaId, "Driver face, unit " + c.d.unit, c.d.cropMediaId));
+    inset.appendChild(facePic(c.d, "Driver face, unit " + c.d.unit));
     media.appendChild(inset);
     media.appendChild(mk("span", "ccard-time", when(c.d.ignitionOn)));
     card.appendChild(media);
@@ -593,7 +643,7 @@ geotab.addin.driverFaceId = function () {
       fix.style.display = "none";
       p.cs.slice(0, 30).forEach(function (c) {
         var shot = mk("div", "shot");
-        shot.appendChild(picture(c.d.cropMediaId, plainName(p.u) + ", " + when(c.d.ignitionOn), c.d.frameMediaId));
+        shot.appendChild(facePic(c.d, plainName(p.u) + ", " + when(c.d.ignitionOn)));
         shot.appendChild(mk("div", null, when(c.d.ignitionOn) + " · " + c.d.unit));
         if (c.d.reviewer === "auto") {
           shot.appendChild(mk("div", "auto", "Matched automatically"));
@@ -631,7 +681,7 @@ geotab.addin.driverFaceId = function () {
     var card = mk("button", "pcard"), name = plainName(p.u);
     card.type = "button";
     if (p.last) {
-      var img = picture(p.last.d.cropMediaId, name);
+      var img = facePic(p.last.d, name);
       img.onclick = null;
       img.removeAttribute("title");
       card.appendChild(img);
@@ -705,7 +755,7 @@ geotab.addin.driverFaceId = function () {
   var clock = function (ts) { return when(new Date(ts * 1000).toISOString()); };
   var tamperCard = function (r) {
     var d = r.d, card = mk("div", "ccard"), media = mk("div", "ccard-media"), cb = mk("div", "ccard-body");
-    media.appendChild(picture(d.frameMediaId, "Camera view, unit " + d.unit, d.frameMediaId));
+    media.appendChild(picture(d.frameMediaId, "Camera view, unit " + d.unit));
     media.appendChild(mk("span", "ccard-time", clock(d.lastSeen || d.ts)));
     card.appendChild(media);
     var wh = mk("div", "ccard-where");
@@ -763,11 +813,7 @@ geotab.addin.driverFaceId = function () {
       body.appendChild(e);
       return;
     }
-    var grid = mk("div", "cgrid");
-    rows.forEach(function (r) {
-      grid.appendChild(tamperCard(r));
-    });
-    body.appendChild(grid);
+    cards(body, rows, tamperCard);
   };
 
   // ----- shell -----
@@ -781,7 +827,7 @@ geotab.addin.driverFaceId = function () {
     $("b-tamper").className = open ? "badge alert" : "badge";
     ({ check: renderCheck, map: renderMap, tamper: renderTamper })[tab](body);
   };
-  Array.prototype.forEach.call(document.querySelectorAll("#fid .tab"), function (t) { t.onclick = function () { tab = t.dataset.tab; render(); }; });
+  Array.prototype.forEach.call(document.querySelectorAll("#fid .tab"), function (t) { t.onclick = function () { tab = t.dataset.tab; shownMax = 24; render(); }; });
 
   return {
     initialize: function (freshApi, state, callback) { api = freshApi; pageState = state; callback(); },
