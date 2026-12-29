@@ -83,8 +83,15 @@
   #fid .sheet.on { display: flex; }
   #fid .sheet-box { background: #fff; border-radius: 8px; padding: 20px 24px; width: min(640px, 92vw); max-height: 85vh; overflow: auto; box-shadow: 0 8px 24px rgba(31,40,51,.25); }
   #fid .sheet-box h2 { font-size: 18px; font-weight: 500; margin: 0 0 4px; }
-  #fid .sheet-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin: 16px 0; }
+  #fid .sheet-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; margin: 16px 0; }
   #fid .sheet-photos img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 6px; background: var(--bg1); cursor: zoom-in; }
+  #fid .shot { min-width: 0; font-size: 12px; color: var(--ink2); }
+  #fid .shot div { margin-top: 4px; line-height: 1.35; }
+  #fid .shot .auto { color: var(--blue-h); }
+  #fid .fix { border-top: 1px solid var(--bg2); padding-top: 12px; margin-bottom: 12px; }
+  #fid .fix p { margin: 0 0 8px; }
+  #fid .fix .pk { display: flex; gap: 6px; }
+  #fid .badge.alert, #fid .tab[aria-selected="true"] .badge.alert { background: var(--err); color: #fff; }
   #fid .sheet-foot { display: flex; justify-content: flex-end; }
   #fid .dd-item:hover { background: #e6ebef; }
   #fid .dd-item.sel:hover { background: var(--blue); }
@@ -119,6 +126,7 @@
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" aria-selected="true" data-tab="check">Driver check<span class="badge" id="b-check">0</span></button>
     <button class="tab" role="tab" aria-selected="false" data-tab="map">Driver mappings<span class="badge" id="b-map">0</span></button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="tamper">Tamper<span class="badge" id="b-tamper">0</span></button>
   </div>
   <div id="fid-body">Loading…</div>
   <datalist id="fid-drivers"></datalist>
@@ -130,7 +138,7 @@ geotab.addin.driverFaceId = function () {
   "use strict";
   var SOL = "a0zpTijoMQ6K2aQLliLvAlw";
   var api, session, tab = "check";
-  var mf = { driver: "", asset: "", status: "" };
+  var mf = { driver: "", asset: "", status: "" }, tamperView = "open";
   var STATUS = { ok: "Mapped", few: "Needs more photos", none: "No photo yet" };
   var recs = [], drivers = [], allDrivers = [], byId = {}, byLabel = {}, cache = {};
   var pageState = null, filterKey = "", filterNames = [], filterTimer = null;
@@ -161,8 +169,17 @@ geotab.addin.driverFaceId = function () {
 
   // ----- data -----
   var load = function () {
-    return call("Get", { typeName: "AddInData", search: { addInId: SOL } }).then(function (rows) {
-      recs = rows.map(function (r) { return { id: r.id, groups: r.groups || [], d: parse(r) }; });
+    // one condition per query is all Geotab allows; "Not a driver" records are never needed here
+    var wheres = ['status = "grouped"', 'status = "needs_review"', 'status = "confirmed"', 'kind = "tamper"'];
+    return Promise.all(wheres.map(function (w) {
+      return call("Get", { typeName: "AddInData", search: { addInId: SOL, whereClause: w } });
+    })).then(function (sets) {
+      recs = [];
+      sets.forEach(function (rows) {
+        rows.forEach(function (r) {
+          recs.push({ id: r.id, groups: r.groups || [], d: parse(r) });
+        });
+      });
     });
   };
   var save = function (r) { return call("Set", { typeName: "AddInData", entity: { id: r.id, addInId: SOL, groups: r.groups, details: r.d } }); };
@@ -537,6 +554,27 @@ geotab.addin.driverFaceId = function () {
   var plainName = function (u) {
     return ((u.firstName || "") + " " + (u.lastName || "")).trim() || u.name;
   };
+  // fix a wrong match: the server then corrects the driver on the trips too
+  var changeDriver = function (fix, c) {
+    var msg = mk("div", "msg"), no = mk("button", "btn ghost small", "Not a driver");
+    no.type = "button";
+    fix.textContent = "";
+    fix.appendChild(mk("p", null, "Who is this in unit " + c.d.unit + ", " + when(c.d.ignitionOn) + "?"));
+    var done = function (work) {
+      return work.then(function (x) {
+        $("fid-sheet").classList.remove("on");
+        return x;
+      });
+    };
+    fix.appendChild(picker(function (u) { return done(assign([c], u)); }, msg, [no]));
+    no.onclick = function () {
+      run([no], msg, function () { return done(discard([c])); });
+    };
+    fix.appendChild(no);
+    fix.appendChild(msg);
+    fix.style.display = "block";
+    fix.scrollIntoView({ block: "nearest" });
+  };
   var openProfile = function (p) {
     var sheet = $("fid-sheet"), box = $("fid-sheet-box");
     box.textContent = "";
@@ -551,10 +589,25 @@ geotab.addin.driverFaceId = function () {
     }
     if (p.cs.length) {
       var grid = mk("div", "sheet-photos");
+      var fix = mk("div", "fix");
+      fix.style.display = "none";
       p.cs.slice(0, 30).forEach(function (c) {
-        grid.appendChild(picture(c.d.cropMediaId, plainName(p.u) + ", " + when(c.d.ignitionOn), c.d.frameMediaId));
+        var shot = mk("div", "shot");
+        shot.appendChild(picture(c.d.cropMediaId, plainName(p.u) + ", " + when(c.d.ignitionOn), c.d.frameMediaId));
+        shot.appendChild(mk("div", null, when(c.d.ignitionOn) + " · " + c.d.unit));
+        if (c.d.reviewer === "auto") {
+          shot.appendChild(mk("div", "auto", "Matched automatically"));
+        }
+        var wrong = mk("button", "dd-link", "Wrong driver?");
+        wrong.type = "button";
+        wrong.onclick = function () {
+          changeDriver(fix, c);
+        };
+        shot.appendChild(wrong);
+        grid.appendChild(shot);
       });
       box.appendChild(grid);
+      box.appendChild(fix);
     } else {
       box.appendChild(mk("div", "none", "No confirmed photos yet. Confirm this driver on the Driver check tab."));
     }
@@ -643,13 +696,90 @@ geotab.addin.driverFaceId = function () {
     body.appendChild(grid);
   };
 
+  // ----- tab: tamper -----
+  var VIEWS = { open: "Blocked now", cleared: "Clear again", resolved: "Marked fixed", dismissed: "Not tamper" };
+  var tampers = function (st) {
+    return recs.filter(function (r) { return r.d.kind === "tamper" && r.d.status === st; })
+      .sort(function (a, b) { return (b.d.lastSeen || b.d.ts) - (a.d.lastSeen || a.d.ts); });
+  };
+  var clock = function (ts) { return when(new Date(ts * 1000).toISOString()); };
+  var tamperCard = function (r) {
+    var d = r.d, card = mk("div", "ccard"), media = mk("div", "ccard-media"), cb = mk("div", "ccard-body");
+    media.appendChild(picture(d.frameMediaId, "Camera view, unit " + d.unit, d.frameMediaId));
+    media.appendChild(mk("span", "ccard-time", clock(d.lastSeen || d.ts)));
+    card.appendChild(media);
+    var wh = mk("div", "ccard-where");
+    wh.appendChild(mk("b", null, "Unit " + d.unit));
+    wh.appendChild(document.createTextNode(" · " + (d.site || "No group")));
+    cb.appendChild(wh);
+    var line = (d.reason === "black picture" ? "Black picture" : "Camera covered") + " since " + clock(d.ts);
+    if (d.count > 1) {
+      line += " · seen " + d.count + " times";
+    }
+    if (d.clearedAt) {
+      line += " · clear again " + clock(d.clearedAt);
+    }
+    if (d.reviewer) {
+      line += " · " + VIEWS[d.status].toLowerCase() + " by " + d.reviewer;
+    }
+    cb.appendChild(mk("div", "sub", line));
+    if (d.status === "open") {
+      var acts = mk("div", "ccard-acts"), msg = mk("div", "msg");
+      var fixed = mk("button", "btn pri small", "Mark fixed"), no = mk("button", "btn ghost small", "Not tamper");
+      var set = function (st) {
+        return function () {
+          run([fixed, no], msg, function () {
+            d.status = st;
+            d.reviewer = session.userName;
+            d.reviewedAt = stamp();
+            return save(r);
+          });
+        };
+      };
+      fixed.type = "button";
+      no.type = "button";
+      fixed.onclick = set("resolved");
+      no.onclick = set("dismissed");
+      acts.appendChild(fixed);
+      acts.appendChild(no);
+      cb.appendChild(acts);
+      cb.appendChild(msg);
+    }
+    card.appendChild(cb);
+    return card;
+  };
+  var renderTamper = function (body) {
+    var rows = tampers(tamperView), bar = mk("div", "filters");
+    body.appendChild(mk("p", "count", rows.length + (rows.length === 1 ? " camera" : " cameras")));
+    bar.appendChild(select("Status", Object.keys(VIEWS).map(function (k) { return { v: k, t: VIEWS[k] }; }), tamperView, function (v) {
+      tamperView = v || "open";
+      render();
+    }));
+    body.appendChild(bar);
+    if (!rows.length) {
+      var e = mk("div", "empty");
+      e.appendChild(mk("b", null, tamperView === "open" ? "No blocked cameras" : "Nothing here"));
+      e.appendChild(document.createTextNode("A truck shows up here when something covers its driver camera or the picture is black. Empty cabs don't count."));
+      body.appendChild(e);
+      return;
+    }
+    var grid = mk("div", "cgrid");
+    rows.forEach(function (r) {
+      grid.appendChild(tamperCard(r));
+    });
+    body.appendChild(grid);
+  };
+
   // ----- shell -----
   var render = function () {
     var body = $("fid-body"); body.innerHTML = "";
     $("b-check").textContent = checkItems().length;
     $("b-map").textContent = drivers.filter(function (u) { return confirmedFor(u.id).length; }).length;
     Array.prototype.forEach.call(document.querySelectorAll("#fid .tab"), function (t) { t.setAttribute("aria-selected", t.dataset.tab === tab ? "true" : "false"); });
-    (tab === "check" ? renderCheck : renderMap)(body);
+    var open = tampers("open").length;
+    $("b-tamper").textContent = open;
+    $("b-tamper").className = open ? "badge alert" : "badge";
+    ({ check: renderCheck, map: renderMap, tamper: renderTamper })[tab](body);
   };
   Array.prototype.forEach.call(document.querySelectorAll("#fid .tab"), function (t) { t.onclick = function () { tab = t.dataset.tab; render(); }; });
 
